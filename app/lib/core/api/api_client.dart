@@ -181,12 +181,19 @@ class ApiClient {
     Map<String, String> options = const {},
     String? targetAccountId,
   }) async {
-    final payload = await _send('POST', 'api/login/start', body: {
-      'provider': provider,
-      if (method != null && method != 'default') 'method': method,
-      if (options.isNotEmpty) 'options': options,
-      if (targetAccountId != null && targetAccountId.isNotEmpty) 'targetAccountId': targetAccountId,
-    });
+    final payload = await _send(
+      'POST',
+      'api/login/start',
+      body: {
+        'provider': provider,
+        if (method != null && method != 'default') 'method': method,
+        if (options.isNotEmpty) 'options': options,
+        if (targetAccountId != null && targetAccountId.isNotEmpty) 'targetAccountId': targetAccountId,
+      },
+      // 服务端拉起调试 Chrome 的单次等待上限是 60 秒（冷启动慢时实测可达分钟级），
+      // 客户端必须等得起，否则会先报「请求超时」、看不到真实原因。
+      timeout: const Duration(seconds: 120),
+    );
     return LoginSessionView.fromJson(
       (payload['session'] as Map?)?.map((key, value) => MapEntry('$key', value)) ??
           const <String, dynamic>{},
