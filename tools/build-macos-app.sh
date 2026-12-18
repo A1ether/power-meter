@@ -78,9 +78,9 @@ if [[ ! -x "$BUN_ARM" ]]; then
 fi
 
 say "编译 sidecar（arm64 + x86_64 → universal）"
-"$BUN_ARM" build --compile --minify --target=bun-darwin-arm64 \
+"$BUN_ARM" build --compile --minify --no-compile-autoload-dotenv --target=bun-darwin-arm64 \
   "$ROOT/dist/server.js" --outfile "$BUILD/sidecar-arm64" >/dev/null
-bun build --compile --minify --target=bun-darwin-x64 \
+bun build --compile --minify --no-compile-autoload-dotenv --target=bun-darwin-x64 \
   "$ROOT/dist/server.js" --outfile "$BUILD/sidecar-x64" >/dev/null
 lipo -create "$BUILD/sidecar-arm64" "$BUILD/sidecar-x64" -output "$BUILD/power-meter-sidecar"
 file "$BUILD/power-meter-sidecar" | grep -q "universal binary" || die "sidecar 不是 universal binary"

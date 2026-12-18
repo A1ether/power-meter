@@ -161,21 +161,15 @@ export function parseSidecarOptions(argv: string[] = process.argv.slice(2)): Sid
  *
  * 存在两个原因：
  *   1. 允许反复调用时用新值覆盖「上一次由 .env 写入的旧值」——
- *      `npm run capture` 刷新 Cookie 后，长驻服务才能拿到新凭证；
+ *      `npm run capture` 或桌面端重新登录刷新 Cookie 后，长驻服务才能拿到新凭证；
  *   2. 绝不覆盖由 shell / launchd 真正设置的进程环境变量（它们优先级更高）。
+ *
+ * 注意：桌面 sidecar 的 bun 编译命令必须带 `--no-compile-autoload-dotenv`
+ * （见 package.json 与 tools/build-macos-app.sh）。否则 Bun 会在 JS 启动前
+ * 自动加载 cwd 的 `.env`，且按自己的规则展开值里的 `$...`（Cookie 里很常见），
+ * 导致这里的旧值与文件原值不相等、被误判为外部环境变量，后续热加载永远不生效。
  */
 const dotEnvOwned = new Map<string, string>();
-
-/**
- * 是否已完成「首轮所有权登记」。
- *
- * Bun 会在进程启动时自动把 cwd 的 `.env` 注入 process.env（源码运行与编译后二进制均如此）。
- * 这些键此刻看起来和 shell 变量一模一样，`dotEnvOwned` 里却没有记录，于是后续重载会命中
- * `process.env[key] !== dotEnvOwned.get(key)` 而拒绝覆盖——桌面版登录刷新凭证后服务拿不到新值。
- * 首轮把「当前值与文件值一致」的键登记为 .env 所有，就把这条链路接回来了。
- * Node 下首轮这些键通常是 undefined（不会被登记），行为与修复前完全一致。
- */
-let dotEnvPrimed = false;
 
 /** 极简 .env 解析（避免引入 dotenv 依赖）；可重复调用，后一次覆盖前一次 */
 export function loadDotEnv(file = '.env'): void {
@@ -196,16 +190,6 @@ export function loadDotEnv(file = '.env'): void {
         value = value.slice(1, -1);
       }
       next.set(key, value);
-    }
-  }
-
-  // ⓪ 首轮登记：Bun 预加载的 .env 值先认领，否则下面的 ② 永远判定「不是我们写的」
-  if (!dotEnvPrimed) {
-    dotEnvPrimed = true;
-    if ((process.versions as Record<string, string | undefined>).bun) {
-      for (const [key, value] of next) {
-        if (process.env[key] === value) dotEnvOwned.set(key, value);
-      }
     }
   }
 
